@@ -65,4 +65,7 @@ class StatusFile:
             dados = json.loads(self._path.read_text(encoding="utf-8"))
         except (ValueError, OSError):  # silencio-ok: arquivo de status corrompido/ausente = sem status, por contrato (ValueError cobre JSONDecodeError e UnicodeDecodeError)
             return None
-        return dados if isinstance(dados, dict) else None
+        # sem os campos do registrar() (editado à mão, outra versão) também é arquivo ruim
+        if not isinstance(dados, dict) or not {"last_run_at", "last_run_ok", "last_error", "counters"} <= dados.keys():
+            return None
+        return dados if isinstance(dados["last_run_at"], str | None) else None

@@ -153,7 +153,7 @@ def get_status():
         for rotulo, estado in (("execute", execute_estado), ("collect", collect_estado)):
             if estado is None:
                 continue
-            last_run_at = max(filter(None, [last_run_at, estado["last_run_at"]]))
+            last_run_at = max(filter(None, [last_run_at, estado["last_run_at"]]), default=None)
             partes_ok.append(estado["last_run_ok"])
             if not estado["last_run_ok"]:
                 erros.append(f"{rotulo}: {estado['last_error']}")

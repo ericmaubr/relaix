@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -101,6 +103,51 @@ def test_status_arquivo_ilegivel_nao_da_500(client, monkeypatch, tmp_path, conte
     resp = client.get("/status")
     assert resp.status_code == 200
     assert resp.json()["last_run_at"] is None
+
+
+_STATUS_COMPLETO = {"last_run_at": None, "last_run_ok": True, "last_error": None, "counters": {}}
+
+
+@pytest.mark.parametrize(
+    "estado",
+    [
+        {},
+        {**_STATUS_COMPLETO, "last_run_at": 5},
+        *({k: v for k, v in _STATUS_COMPLETO.items() if k != falta} for falta in _STATUS_COMPLETO),
+    ],
+    ids=["vazio", "last_run_at numerico", *(f"sem {k}" for k in _STATUS_COMPLETO)],
+)
+def test_status_execute_fora_do_formato_mantem_o_collect(client, monkeypatch, tmp_path, estado):
+    from relaix.status_file import StatusFile
+    from relaix import status_paths
+
+    caminho_execute = tmp_path / "execute.json"
+    caminho_collect = tmp_path / "collect.json"
+    monkeypatch.setattr(status_paths, "CAMINHO_EXECUTE", caminho_execute)
+    monkeypatch.setattr(status_paths, "CAMINHO_COLLECT", caminho_collect)
+
+    caminho_execute.write_text(json.dumps(estado), encoding="utf-8")
+    StatusFile(caminho_collect).registrar(ok=True, counters={"collected": 2})
+
+    resp = client.get("/status")
+    assert resp.status_code == 200
+    corpo = resp.json()
+    assert corpo["last_run_at"] is not None
+    assert corpo["last_run_ok"] is True
+    assert corpo["counters"] == {"collect": {"collected": 2}}
+
+
+def test_status_last_run_at_nulo_nao_da_500(client, monkeypatch, tmp_path):
+    from relaix import status_paths
+    for nome in ("CAMINHO_EXECUTE", "CAMINHO_COLLECT"):
+        caminho = tmp_path / f"{nome}.json"
+        caminho.write_text(json.dumps(_STATUS_COMPLETO), encoding="utf-8")
+        monkeypatch.setattr(status_paths, nome, caminho)
+
+    resp = client.get("/status")
+    assert resp.status_code == 200
+    assert resp.json()["last_run_at"] is None
+    assert resp.json()["last_run_ok"] is True
 
 
 def test_status_reporta_pior_dos_dois_loops(client, monkeypatch, tmp_path):
