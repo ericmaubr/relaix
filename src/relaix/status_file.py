@@ -63,9 +63,19 @@ class StatusFile:
             return None
         try:
             dados = json.loads(self._path.read_text(encoding="utf-8"))
-        except (ValueError, OSError):  # silencio-ok: arquivo de status corrompido/ausente = sem status, por contrato (ValueError cobre JSONDecodeError e UnicodeDecodeError)
+            # NaN/Infinity (também 1e999) e surrogate solto passam no loads e dão 500 na resposta do /status
+            json.dumps(dados, ensure_ascii=False, allow_nan=False).encode()
+            # campos ausentes ou de outro tipo (editado à mão, outra versão) também são arquivo ruim
+            if not (
+                isinstance(dados, dict)
+                and {"last_run_at", "last_run_ok", "last_error", "counters"} <= dados.keys()
+                and isinstance(dados["last_run_ok"], bool)
+                and isinstance(dados["last_error"], str | None)
+                and isinstance(dados["counters"], dict)
+            ):
+                return None
+            if dados["last_run_at"] is not None:
+                datetime.fromisoformat(dados["last_run_at"])  # TypeError se não é texto, ValueError se não é ISO
+        except (ValueError, TypeError, OSError):  # silencio-ok: arquivo de status corrompido/ausente = sem status, por contrato (ValueError cobre JSONDecodeError e Unicode*Error)
             return None
-        # sem os campos do registrar() (editado à mão, outra versão) também é arquivo ruim
-        if not isinstance(dados, dict) or not {"last_run_at", "last_run_ok", "last_error", "counters"} <= dados.keys():
-            return None
-        return dados if isinstance(dados["last_run_at"], str | None) else None
+        return dados

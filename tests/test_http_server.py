@@ -114,8 +114,23 @@ _STATUS_COMPLETO = {"last_run_at": None, "last_run_ok": True, "last_error": None
         {},
         {**_STATUS_COMPLETO, "last_run_at": 5},
         *({k: v for k, v in _STATUS_COMPLETO.items() if k != falta} for falta in _STATUS_COMPLETO),
+        {**_STATUS_COMPLETO, "last_run_at": "ontem"},
+        {**_STATUS_COMPLETO, "last_run_ok": "false"},
+        {**_STATUS_COMPLETO, "last_run_ok": None},
+        {**_STATUS_COMPLETO, "last_error": 5},
+        {**_STATUS_COMPLETO, "counters": [1, 2]},
+        {**_STATUS_COMPLETO, "counters": "abc"},
+        {**_STATUS_COMPLETO, "counters": float("nan")},
+        {**_STATUS_COMPLETO, "counters": {"x": [float("nan")]}},
+        {**_STATUS_COMPLETO, "counters": {"x": float("-inf")}},
+        {**_STATUS_COMPLETO, "last_error": "\ud800"},
     ],
-    ids=["vazio", "last_run_at numerico", *(f"sem {k}" for k in _STATUS_COMPLETO)],
+    ids=[
+        "vazio", "last_run_at numerico", *(f"sem {k}" for k in _STATUS_COMPLETO),
+        "last_run_at nao ISO", "last_run_ok texto", "last_run_ok nulo", "last_error numerico",
+        "counters lista", "counters texto", "counters NaN", "NaN dentro de counters",
+        "Infinity em counters", "surrogate solto",
+    ],
 )
 def test_status_execute_fora_do_formato_mantem_o_collect(client, monkeypatch, tmp_path, estado):
     from relaix.status_file import StatusFile
@@ -148,6 +163,18 @@ def test_status_last_run_at_nulo_nao_da_500(client, monkeypatch, tmp_path):
     assert resp.status_code == 200
     assert resp.json()["last_run_at"] is None
     assert resp.json()["last_run_ok"] is True
+
+
+@pytest.mark.parametrize("mais_recente", ["CAMINHO_EXECUTE", "CAMINHO_COLLECT"])
+def test_status_last_run_at_e_o_mais_recente_dos_dois_loops(client, monkeypatch, tmp_path, mais_recente):
+    from relaix import status_paths
+    for nome in ("CAMINHO_EXECUTE", "CAMINHO_COLLECT"):
+        caminho = tmp_path / f"{nome}.json"
+        hora = "2026-12-04T15:00:00" if nome == mais_recente else "2026-12-04T09:00:00"
+        caminho.write_text(json.dumps({**_STATUS_COMPLETO, "last_run_at": hora}), encoding="utf-8")
+        monkeypatch.setattr(status_paths, nome, caminho)
+
+    assert client.get("/status").json()["last_run_at"] == "2026-12-04T15:00:00"
 
 
 def test_status_reporta_pior_dos_dois_loops(client, monkeypatch, tmp_path):
