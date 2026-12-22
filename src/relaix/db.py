@@ -24,6 +24,7 @@ from sqlalchemy import (
     Text,
     create_engine,
     event,
+    make_url,
 )
 from sqlalchemy.pool import StaticPool
 
@@ -187,6 +188,10 @@ def get_engine() -> Engine:
                 kwargs["poolclass"] = StaticPool
         else:
             kwargs["pool_pre_ping"] = True
+            # Without it, psycopg on Windows can block forever connecting to a
+            # closed port. A `connect_timeout` in the URL takes precedence.
+            if "connect_timeout" not in make_url(url).query:
+                kwargs["connect_args"] = {"connect_timeout": 10}
         _engine = create_engine(url, **kwargs)
         if _engine.dialect.name == "sqlite":
 

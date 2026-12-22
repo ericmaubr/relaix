@@ -31,15 +31,24 @@ def check_migracao_pendente() -> bool | None:
 
         engine = get_engine()
         try:
-            with engine.connect() as conn:
+            conn = engine.connect()
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "the database did not respond (o banco não respondeu) at %s: %s",
+                engine.url.render_as_string(hide_password=True),
+                type(exc).__name__,
+            )
+            return None
+        with conn:
+            try:
                 atual = (
                     conn.exec_driver_sql(
                         "SELECT version_num FROM alembic_version"
                     ).scalar()
                     or ""
                 )
-        except Exception:
-            atual = ""  # table missing = never migrated
+            except Exception:
+                atual = ""  # table missing = never migrated
 
         pendente = atual != head
         if pendente:
