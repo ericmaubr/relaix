@@ -16,8 +16,6 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from fastapi.encoders import jsonable_encoder
-
 
 def build_status(
     *,
@@ -67,15 +65,15 @@ class StatusFile:
             dados = json.loads(self._path.read_text(encoding="utf-8"))
             # NaN/Infinity (também 1e999) e surrogate solto passam no loads e dão 500 na resposta do /status
             json.dumps(dados, ensure_ascii=False, allow_nan=False).encode()
-            # o FastAPI serializa com jsonable_encoder, que estoura a pilha com menos níveis que o json
-            jsonable_encoder(dados)
-            # campos ausentes ou de outro tipo (editado à mão, outra versão) também são arquivo ruim
+            # campos ausentes ou de outro tipo (editado à mão, outra versão) também são arquivo ruim;
+            # counters só com valores escalares: aninhado estoura a pilha do encoder do FastAPI antes do json
             if not (
                 isinstance(dados, dict)
                 and {"last_run_at", "last_run_ok", "last_error", "counters"} <= dados.keys()
                 and isinstance(dados["last_run_ok"], bool)
                 and isinstance(dados["last_error"], str | None)
                 and isinstance(dados["counters"], dict)
+                and all(isinstance(v, int | float | str | None) for v in dados["counters"].values())
             ):
                 return None
             if dados["last_run_at"] is not None:

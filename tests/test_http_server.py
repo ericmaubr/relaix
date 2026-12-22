@@ -139,13 +139,14 @@ _STATUS_COMPLETO = {"last_run_at": None, "last_run_ok": True, "last_error": None
         {**_STATUS_COMPLETO, "counters": float("nan")},
         {**_STATUS_COMPLETO, "counters": {"x": [float("nan")]}},
         {**_STATUS_COMPLETO, "counters": {"x": float("-inf")}},
+        {**_STATUS_COMPLETO, "counters": {"a": [1]}},
         {**_STATUS_COMPLETO, "last_error": "\ud800"},
     ],
     ids=[
         "vazio", "last_run_at numerico", *(f"sem {k}" for k in _STATUS_COMPLETO),
         "last_run_at nao ISO", "last_run_ok texto", "last_run_ok nulo", "last_error numerico",
         "counters lista", "counters texto", "counters NaN", "NaN dentro de counters",
-        "Infinity em counters", "surrogate solto",
+        "Infinity em counters", "counters com lista", "surrogate solto",
     ],
 )
 def test_status_execute_fora_do_formato_mantem_o_collect(client, monkeypatch, tmp_path, estado):
@@ -185,28 +186,7 @@ def test_status_execute_aninhado_demais_mantem_o_collect(client, monkeypatch, tm
     assert resp.json()["counters"] == {"collect": {"collected": 2}}
 
 
-def test_statusfile_ler_counters_aninhado_que_o_encoder_do_fastapi_nao_aguenta(tmp_path):
-    # json.loads/dumps aceitam mais níveis que o jsonable_encoder do FastAPI; a janela "json aceita, encoder
-    # estoura" é estreita e muda com a build e a pilha, então a varredura cobre ~900..1100 (ler() devolve None)
-    from fastapi.encoders import jsonable_encoder
-    from relaix.status_file import StatusFile
-
-    caminho = tmp_path / "s.json"
-    for niveis in range(900, 1100, 2):
-        fundo = "[" * niveis + "]" * niveis
-        caminho.write_text(
-            '{"last_run_at": null, "last_run_ok": true, "last_error": null, "counters": {"a": ' + fundo + "}}",
-            encoding="utf-8",
-        )
-        dados = StatusFile(caminho).ler()
-        if dados is not None:  # o que ler() aceita tem que serializar na resposta
-            try:
-                jsonable_encoder(dados)
-            except RecursionError:
-                pytest.fail(f"ler() aceitou {niveis} níveis que o jsonable_encoder não serializa")
-
-
-@pytest.mark.parametrize("niveis", [2000])
+@pytest.mark.parametrize("niveis", [1, 980, 2000])  # 980: json e encoder aguentam, mas a resposta estoura
 def test_status_counters_aninhado_mantem_o_collect(client, monkeypatch, tmp_path, niveis):
     from relaix.status_file import StatusFile
     from relaix import status_paths
