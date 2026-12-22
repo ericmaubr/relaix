@@ -185,6 +185,49 @@ def test_status_execute_aninhado_demais_mantem_o_collect(client, monkeypatch, tm
     assert resp.json()["counters"] == {"collect": {"collected": 2}}
 
 
+def test_statusfile_ler_counters_aninhado_que_o_encoder_do_fastapi_nao_aguenta(tmp_path):
+    # json.loads/dumps aceitam mais níveis que o jsonable_encoder do FastAPI; a janela "json aceita, encoder
+    # estoura" é estreita e muda com a build e a pilha, então a varredura cobre ~900..1100 (ler() devolve None)
+    from fastapi.encoders import jsonable_encoder
+    from relaix.status_file import StatusFile
+
+    caminho = tmp_path / "s.json"
+    for niveis in range(900, 1100, 2):
+        fundo = "[" * niveis + "]" * niveis
+        caminho.write_text(
+            '{"last_run_at": null, "last_run_ok": true, "last_error": null, "counters": {"a": ' + fundo + "}}",
+            encoding="utf-8",
+        )
+        dados = StatusFile(caminho).ler()
+        if dados is not None:  # o que ler() aceita tem que serializar na resposta
+            try:
+                jsonable_encoder(dados)
+            except RecursionError:
+                pytest.fail(f"ler() aceitou {niveis} níveis que o jsonable_encoder não serializa")
+
+
+@pytest.mark.parametrize("niveis", [2000])
+def test_status_counters_aninhado_mantem_o_collect(client, monkeypatch, tmp_path, niveis):
+    from relaix.status_file import StatusFile
+    from relaix import status_paths
+
+    caminho_execute = tmp_path / "execute.json"
+    caminho_collect = tmp_path / "collect.json"
+    monkeypatch.setattr(status_paths, "CAMINHO_EXECUTE", caminho_execute)
+    monkeypatch.setattr(status_paths, "CAMINHO_COLLECT", caminho_collect)
+
+    fundo = "[" * niveis + "]" * niveis
+    caminho_execute.write_text(
+        '{"last_run_at": null, "last_run_ok": true, "last_error": null, "counters": {"a": ' + fundo + "}}",
+        encoding="utf-8",
+    )
+    StatusFile(caminho_collect).registrar(ok=True, counters={"collected": 2})
+
+    resp = client.get("/status")
+    assert resp.status_code == 200
+    assert resp.json()["counters"] == {"collect": {"collected": 2}}
+
+
 def test_status_last_run_at_nulo_nao_da_500(client, monkeypatch, tmp_path):
     from relaix import status_paths
     for nome in ("CAMINHO_EXECUTE", "CAMINHO_COLLECT"):
