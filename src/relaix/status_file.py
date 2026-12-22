@@ -76,6 +76,6 @@ class StatusFile:
                 return None
             if dados["last_run_at"] is not None:
                 datetime.fromisoformat(dados["last_run_at"])  # TypeError se não é texto, ValueError se não é ISO
-        except (ValueError, TypeError, OSError):  # silencio-ok: arquivo de status corrompido/ausente = sem status, por contrato (ValueError cobre JSONDecodeError e Unicode*Error)
+        except (ValueError, TypeError, OSError, RecursionError):  # silencio-ok: arquivo de status corrompido/ausente = sem status, por contrato (ValueError cobre JSONDecodeError e Unicode*Error; RecursionError, JSON aninhado demais)
             return None
         return dados

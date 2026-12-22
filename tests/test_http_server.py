@@ -168,6 +168,23 @@ def test_status_execute_fora_do_formato_mantem_o_collect(client, monkeypatch, tm
     assert corpo["counters"] == {"collect": {"collected": 2}}
 
 
+def test_status_execute_aninhado_demais_mantem_o_collect(client, monkeypatch, tmp_path):
+    from relaix.status_file import StatusFile
+    from relaix import status_paths
+
+    caminho_execute = tmp_path / "execute.json"
+    caminho_collect = tmp_path / "collect.json"
+    monkeypatch.setattr(status_paths, "CAMINHO_EXECUTE", caminho_execute)
+    monkeypatch.setattr(status_paths, "CAMINHO_COLLECT", caminho_collect)
+
+    caminho_execute.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    StatusFile(caminho_collect).registrar(ok=True, counters={"collected": 2})
+
+    resp = client.get("/status")
+    assert resp.status_code == 200
+    assert resp.json()["counters"] == {"collect": {"collected": 2}}
+
+
 def test_status_last_run_at_nulo_nao_da_500(client, monkeypatch, tmp_path):
     from relaix import status_paths
     for nome in ("CAMINHO_EXECUTE", "CAMINHO_COLLECT"):
