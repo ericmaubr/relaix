@@ -45,4 +45,8 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: pytest
+        # Fuso fora de UTC: o runner é UTC e test_now_is_local_time não
+        # distinguiria hora local de UTC (relaix#7).
+        env:
+          TZ: America/Sao_Paulo
         run: python -m pytest -q
