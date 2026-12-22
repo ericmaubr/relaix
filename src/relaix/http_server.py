@@ -54,7 +54,8 @@ def _read_commit() -> str | None:
     """
     try:
         raw = distribution("relaix").read_text("direct_url.json")
-        return json.loads(raw)["vcs_info"]["commit_id"] if raw else None
+        commit = json.loads(raw)["vcs_info"]["commit_id"] if raw else None
+        return commit if isinstance(commit, str) and commit else None
     except (PackageNotFoundError, ValueError, KeyError, TypeError):  # silencio-ok: no commit is a normal state (not installed from git), /version reports null
         return None
 

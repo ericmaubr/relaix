@@ -36,7 +36,11 @@ def _distribuicao_com(monkeypatch, direct_url_json):
             assert nome == "direct_url.json"
             return direct_url_json
 
-    monkeypatch.setattr("relaix.http_server.distribution", lambda nome: _Dist())
+    def _distribution(nome):
+        assert nome == "relaix"
+        return _Dist()
+
+    monkeypatch.setattr("relaix.http_server.distribution", _distribution)
 
 
 def test_read_commit_com_direct_url_do_git(monkeypatch):
@@ -51,8 +55,20 @@ def test_read_commit_com_direct_url_do_git(monkeypatch):
 
 @pytest.mark.parametrize(
     "direct_url_json",
-    [None, "", "nao e json", '{"url": "file:///x"}', '{"vcs_info": {"vcs": "git"}}'],
-    ids=["sem arquivo", "vazio", "json invalido", "sem vcs_info", "sem commit_id"],
+    [
+        None,
+        "",
+        "nao e json",
+        '{"url": "file:///x"}',
+        '{"vcs_info": {"vcs": "git"}}',
+        '{"vcs_info": {"commit_id": ""}}',
+        '{"vcs_info": {"commit_id": 123}}',
+        '{"vcs_info": {"commit_id": {"a": 1}}}',
+    ],
+    ids=[
+        "sem arquivo", "vazio", "json invalido", "sem vcs_info", "sem commit_id",
+        "commit_id vazio", "commit_id numero", "commit_id objeto",
+    ],
 )
 def test_read_commit_ausente_vira_none(monkeypatch, direct_url_json):
     from relaix.http_server import _read_commit
